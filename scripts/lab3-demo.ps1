@@ -82,27 +82,7 @@ try {
             'test -n "$MONGO_ROOT_PASSWORD" && echo MONGO_ROOT_PASSWORD=present'
         )
 
-        $portForwardJob = Start-Job -ArgumentList $namespace -ScriptBlock {
-            param($targetNamespace)
-            kubectl port-forward service/hotel-api-gateway 18080:80 "--namespace=$targetNamespace"
-        }
         $gatewayUrl = 'http://127.0.0.1:18080/'
-        $portForwardReady = $false
-        for ($attempt = 0; $attempt -lt 30; $attempt++) {
-            if ($portForwardJob.State -ne 'Running') {
-                $portForwardOutput = Receive-Job -Job $portForwardJob
-                throw "kubectl port-forward stopped before becoming ready: $portForwardOutput"
-            }
-            if (Test-NetConnection -ComputerName 127.0.0.1 -Port 18080 -InformationLevel Quiet -WarningAction SilentlyContinue) {
-                $portForwardReady = $true
-                break
-            }
-            Start-Sleep -Seconds 1
-        }
-        if (-not $portForwardReady) {
-            throw 'kubectl port-forward did not become ready on 127.0.0.1:18080.'
-        }
-
         $gatewayPod = (& kubectl get pods --namespace=$namespace -l app=hotel-api-gateway `
                 -o 'jsonpath={.items[0].metadata.name}').Trim()
         Invoke-Kubectl -Arguments @('delete', 'pod', $gatewayPod, "--namespace=$namespace", '--wait=true')
@@ -123,8 +103,33 @@ try {
             'get', 'endpointslices', '-l', 'kubernetes.io/service-name=hotel-api-gateway',
             "--namespace=$namespace", '-o', 'wide'
         )
+
+        $portForwardJob = Start-Job -ArgumentList $namespace -ScriptBlock {
+            param($targetNamespace)
+            kubectl port-forward service/hotel-api-gateway 18080:80 "--namespace=$targetNamespace"
+        }
+        $portForwardReady = $false
+        for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            if ($portForwardJob.State -ne 'Running') {
+                $portForwardOutput = Receive-Job -Job $portForwardJob
+                throw "kubectl port-forward stopped before becoming ready: $portForwardOutput"
+            }
+            if (Test-NetConnection -ComputerName 127.0.0.1 -Port 18080 -InformationLevel Quiet -WarningAction SilentlyContinue) {
+                $portForwardReady = $true
+                break
+            }
+            Start-Sleep -Seconds 1
+        }
+        if (-not $portForwardReady) {
+            throw 'kubectl port-forward did not become ready on 127.0.0.1:18080.'
+        }
+
         foreach ($request in 1..15) {
-            $response = Invoke-RestMethod -Uri $gatewayUrl -TimeoutSec 10
+            $responseJson = & curl.exe --noproxy '*' --fail --silent --show-error --max-time 10 $gatewayUrl
+            if ($LASTEXITCODE -ne 0) {
+                throw "Gateway request $request failed with curl exit code $LASTEXITCODE."
+            }
+            $response = $responseJson | ConvertFrom-Json
             Write-Output "Gateway request $request served by $($response.instance)"
         }
 
@@ -132,7 +137,11 @@ try {
             param($url)
             for ($request = 1; $request -le 40; $request++) {
                 try {
-                    $response = Invoke-RestMethod -Uri $url -TimeoutSec 3
+                    $responseJson = & curl.exe --noproxy '*' --fail --silent --show-error --max-time 3 $url
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "curl exited with code $LASTEXITCODE."
+                    }
+                    $response = $responseJson | ConvertFrom-Json
                     "HTTP OK instance=$($response.instance)"
                 }
                 catch {
