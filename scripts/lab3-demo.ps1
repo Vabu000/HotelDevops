@@ -125,7 +125,7 @@ try {
         }
 
         foreach ($request in 1..15) {
-            $responseJson = & curl.exe --noproxy '*' --fail --silent --show-error --max-time 10 $gatewayUrl
+            $responseJson = & curl.exe --noproxy '*' --fail --silent --show-error --retry 3 --retry-all-errors --max-time 10 $gatewayUrl 2>$null
             if ($LASTEXITCODE -ne 0) {
                 throw "Gateway request $request failed with curl exit code $LASTEXITCODE."
             }
@@ -137,7 +137,7 @@ try {
             param($url)
             for ($request = 1; $request -le 40; $request++) {
                 try {
-                    $responseJson = & curl.exe --noproxy '*' --fail --silent --show-error --max-time 3 $url
+                    $responseJson = & curl.exe --noproxy '*' --fail --silent --show-error --retry 3 --retry-all-errors --max-time 3 $url 2>$null
                     if ($LASTEXITCODE -ne 0) {
                         throw "curl exited with code $LASTEXITCODE."
                     }

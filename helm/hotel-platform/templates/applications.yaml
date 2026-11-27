@@ -60,6 +60,7 @@ spec:
             {{- if ne $app.key "gateway" }}
             - name: RABBITMQ_PASSWORD
               valueFrom: { secretKeyRef: { name: hotel-local-secrets, key: RABBITMQ_PASSWORD } }
+            - { name: ConnectionStrings__rabbitmq, value: "amqp://hotel:$(RABBITMQ_PASSWORD)@rabbitmq:5672/" }
             {{- end }}
             {{- if eq $app.key "catalog" }}
             - { name: ConnectionStrings__HotelCatalogDB, value: "Host=postgres;Port=5432;Database=HotelCatalogDB;Username=postgres;Password=$(POSTGRES_PASSWORD)" }
@@ -69,6 +70,7 @@ spec:
             {{- end }}
             {{- if eq $app.key "reviews" }}
             - { name: MongoDbSettings__ConnectionString, value: "mongodb://root:$(MONGO_ROOT_PASSWORD)@mongo:27017/?authSource=admin" }
+            - { name: ConnectionStrings__mongodb, value: "mongodb://root:$(MONGO_ROOT_PASSWORD)@mongo:27017/?authSource=admin" }
             {{- end }}
           resources:
             {{- toYaml $root.Values.resources.app | nindent 12 }}
