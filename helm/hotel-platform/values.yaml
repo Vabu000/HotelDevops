@@ -16,7 +16,8 @@ replicas:
 service:
   gateway:
     type: NodePort
-    nodePort: 30080
+    # Lab 3 already uses 30080; Lab 4 can run beside it on the same Minikube cluster.
+    nodePort: 30081
 
 secrets:
   postgresPassword: local-only-postgres-password
