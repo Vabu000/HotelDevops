@@ -25,6 +25,8 @@ secrets:
   rabbitmqPassword: local-only-rabbit-password
 
 storage:
+  # Explicitly use Minikube's local dynamic provisioner.
+  storageClass: standard
   postgres: 1Gi
   mongo: 1Gi
   rabbitmq: 512Mi

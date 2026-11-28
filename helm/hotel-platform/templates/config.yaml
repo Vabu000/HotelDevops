@@ -79,6 +79,7 @@ data:
     VALUES ('101', 2, 100.00), ('102', 2, 125.00), ('201', 4, 200.00);
 ---
 {{- range $name, $size := .Values.storage }}
+{{- if ne $name "storageClass" }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -90,8 +91,10 @@ metadata:
     {{- include "hotel.annotations" $ | nindent 4 }}
 spec:
   accessModes: ["ReadWriteOnce"]
+  storageClassName: {{ $.Values.storage.storageClass | quote }}
   resources:
     requests:
       storage: {{ $size }}
 ---
+{{- end }}
 {{- end }}
