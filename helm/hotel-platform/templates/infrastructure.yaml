@@ -54,10 +54,19 @@ spec:
             exec: { command: ["sh", "-c", {{ $item.probe | quote }}] }
             initialDelaySeconds: 5
             periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 6
           livenessProbe:
             exec: { command: ["sh", "-c", {{ $item.probe | quote }}] }
-            initialDelaySeconds: 20
+            initialDelaySeconds: 60
             periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          startupProbe:
+            exec: { command: ["sh", "-c", {{ $item.probe | quote }}] }
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 60
           {{- if ne $item.name "redis" }}
           volumeMounts:
             - { name: data, mountPath: {{ if eq $item.name "postgres" }}/var/lib/postgresql/data{{ else if eq $item.name "mongo" }}/data/db{{ else }}/var/lib/rabbitmq{{ end }} }

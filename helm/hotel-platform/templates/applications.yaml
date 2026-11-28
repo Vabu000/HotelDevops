@@ -75,15 +75,21 @@ spec:
           resources:
             {{- toYaml $root.Values.resources.app | nindent 12 }}
           startupProbe:
-            httpGet: { path: {{ $app.ready }}, port: http }
+            # Startup must not wait for external dependencies; readiness does that.
+            httpGet: { path: {{ $app.live }}, port: http }
             periodSeconds: 5
-            failureThreshold: 30
+            timeoutSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet: { path: {{ $app.ready }}, port: http }
             periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 6
           livenessProbe:
             httpGet: { path: {{ $app.live }}, port: http }
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
 ---
 apiVersion: v1
 kind: Service
