@@ -1,0 +1,28 @@
+# DVO-L5-4A6B20
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hotel-gitops-root
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: hotel-gitops
+  annotations:
+    devops-lab/description: "App of Apps root for Hotel Reservation System"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Vabu000/HotelDevops.git
+    targetRevision: master
+    path: argocd-apps
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

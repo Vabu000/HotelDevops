@@ -40,15 +40,15 @@ spec:
             - { name: POSTGRES_DB, value: "HotelCatalogDB" }
             - { name: POSTGRES_USER, value: "postgres" }
             - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: hotel-local-secrets, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: POSTGRES_PASSWORD } }
             {{- else if eq $item.name "mongo" }}
             - { name: MONGO_INITDB_ROOT_USERNAME, value: "root" }
             - name: MONGO_INITDB_ROOT_PASSWORD
-              valueFrom: { secretKeyRef: { name: hotel-local-secrets, key: MONGO_ROOT_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: MONGO_ROOT_PASSWORD } }
             {{- else if eq $item.name "rabbitmq" }}
             - { name: RABBITMQ_DEFAULT_USER, value: "hotel" }
             - name: RABBITMQ_DEFAULT_PASS
-              valueFrom: { secretKeyRef: { name: hotel-local-secrets, key: RABBITMQ_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: RABBITMQ_PASSWORD } }
             {{- end }}
           readinessProbe:
             exec: { command: ["sh", "-c", {{ $item.probe | quote }}] }

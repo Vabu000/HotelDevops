@@ -1,0 +1,12 @@
+# DVO-L6-4A6B20
+global:
+  imageRegistry: ghcr.io/vabu000/hoteldevops
+  imageTag: "7429bc2"
+  environment: Development
+
+secrets:
+  existingSecret: hotel-gitops-secrets
+
+rollouts:
+  enabled: true
+  replicas: 4

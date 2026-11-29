@@ -1,0 +1,13 @@
+# DVO-L5-4A6B20
+# GitOps values for a public GHCR image. The tag is immutable and must be updated by commit.
+global:
+  imageRegistry: ghcr.io/vabu000/hoteldevops
+  imageTag: "7429bc2"
+  environment: Development
+
+secrets:
+  existingSecret: hotel-gitops-secrets
+
+rollouts:
+  enabled: false
+  replicas: 4

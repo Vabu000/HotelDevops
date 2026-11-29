@@ -7,8 +7,8 @@
   (dict "key" "aggregator" "name" "hotel-aggregator" "container" "aggregator" "grpc" false "ready" "/health/ready" "live" "/health/live")
   (dict "key" "gateway" "name" "hotel-api-gateway" "container" "api-gateway" "grpc" false "ready" "/health" "live" "/alive") }}
 {{- range $app := $apps }}
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: {{ if and $root.Values.rollouts.enabled (eq $app.key "gateway") }}argoproj.io/v1alpha1{{ else }}apps/v1{{ end }}
+kind: {{ if and $root.Values.rollouts.enabled (eq $app.key "gateway") }}Rollout{{ else }}Deployment{{ end }}
 metadata:
   name: {{ $app.name }}
   labels:
@@ -17,10 +17,23 @@ metadata:
   annotations:
     {{- include "hotel.annotations" $root | nindent 4 }}
 spec:
-  replicas: {{ index $root.Values.replicas $app.key }}
+  replicas: {{ if and $root.Values.rollouts.enabled (eq $app.key "gateway") }}{{ $root.Values.rollouts.replicas }}{{ else }}{{ index $root.Values.replicas $app.key }}{{ end }}
+  {{- if and $root.Values.rollouts.enabled (eq $app.key "gateway") }}
+  minReadySeconds: 5
+  revisionHistoryLimit: 3
+  strategy:
+    canary:
+      stableService: hotel-api-gateway-stable
+      canaryService: hotel-api-gateway-canary
+      maxSurge: 1
+      maxUnavailable: 0
+      steps:
+        {{- toYaml $root.Values.rollouts.canary.steps | nindent 8 }}
+  {{- else }}
   strategy:
     type: RollingUpdate
     rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  {{- end }}
   selector: { matchLabels: { app: {{ $app.name }} } }
   template:
     metadata:
@@ -43,6 +56,8 @@ spec:
             - configMapRef: { name: hotel-app-config }
           env:
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
+            - { name: APP_VERSION, value: {{ $root.Values.global.imageTag | quote }} }
+            - { name: APP_IMAGE_TAG, value: {{ $root.Values.global.imageTag | quote }} }
             {{- if $app.grpc }}
             - { name: Kestrel__Endpoints__Http__Url, value: "http://+:8080" }
             - { name: Kestrel__Endpoints__Http__Protocols, value: "Http1" }
@@ -51,15 +66,15 @@ spec:
             {{- end }}
             {{- if or (eq $app.key "catalog") (eq $app.key "reservation") }}
             - name: POSTGRES_PASSWORD
-              valueFrom: { secretKeyRef: { name: hotel-local-secrets, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: POSTGRES_PASSWORD } }
             {{- end }}
             {{- if eq $app.key "reviews" }}
             - name: MONGO_ROOT_PASSWORD
-              valueFrom: { secretKeyRef: { name: hotel-local-secrets, key: MONGO_ROOT_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: MONGO_ROOT_PASSWORD } }
             {{- end }}
             {{- if ne $app.key "gateway" }}
             - name: RABBITMQ_PASSWORD
-              valueFrom: { secretKeyRef: { name: hotel-local-secrets, key: RABBITMQ_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: RABBITMQ_PASSWORD } }
             - { name: ConnectionStrings__rabbitmq, value: "amqp://hotel:$(RABBITMQ_PASSWORD)@rabbitmq:5672/" }
             {{- end }}
             {{- if eq $app.key "catalog" }}
@@ -113,5 +128,33 @@ spec:
     {{- if $app.grpc }}
     - { name: grpc, port: 8081, targetPort: grpc }
     {{- end }}
+{{- if and $root.Values.rollouts.enabled (eq $app.key "gateway") }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hotel-api-gateway-stable
+  labels:
+    {{- include "hotel.labels" $root | nindent 4 }}
+  annotations:
+    {{- include "hotel.annotations" $root | nindent 4 }}
+spec:
+  selector: { app: hotel-api-gateway }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hotel-api-gateway-canary
+  labels:
+    {{- include "hotel.labels" $root | nindent 4 }}
+  annotations:
+    {{- include "hotel.annotations" $root | nindent 4 }}
+spec:
+  selector: { app: hotel-api-gateway }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+{{- end }}
 ---
 {{- end }}

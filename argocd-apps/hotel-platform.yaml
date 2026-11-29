@@ -1,0 +1,27 @@
+# DVO-L5-4A6B20
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hotel-platform
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: hotel-gitops
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Vabu000/HotelDevops.git
+    targetRevision: master
+    path: charts/hotel-platform
+    helm:
+      valueFiles:
+        - values/gitops-minikube.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hotel-gitops
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

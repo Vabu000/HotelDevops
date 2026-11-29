@@ -19,6 +19,7 @@ data:
   ReverseProxy__Clusters__catalog-cluster__Destinations__destination1__Address: "http://catalog-api:8080"
   ReverseProxy__Clusters__aggregator-cluster__Destinations__destination1__Address: "http://aggregator:8080"
 ---
+{{- if not .Values.secrets.existingSecret }}
 apiVersion: v1
 kind: Secret
 metadata:
@@ -32,6 +33,7 @@ stringData:
   POSTGRES_PASSWORD: {{ .Values.secrets.postgresPassword | quote }}
   MONGO_ROOT_PASSWORD: {{ .Values.secrets.mongoRootPassword | quote }}
   RABBITMQ_PASSWORD: {{ .Values.secrets.rabbitmqPassword | quote }}
+{{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap

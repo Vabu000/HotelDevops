@@ -20,9 +20,22 @@ service:
     nodePort: 30081
 
 secrets:
+  existingSecret: ""
   postgresPassword: local-only-postgres-password
   mongoRootPassword: local-only-mongo-password
   rabbitmqPassword: local-only-rabbit-password
+
+rollouts:
+  enabled: false
+  replicas: 4
+  canary:
+    steps:
+      - setWeight: 25
+      - pause: { duration: 20s }
+      - setWeight: 50
+      - pause: {}
+      - setWeight: 75
+      - pause: { duration: 20s }
 
 storage:
   # Explicitly use Minikube's local dynamic provisioner.
