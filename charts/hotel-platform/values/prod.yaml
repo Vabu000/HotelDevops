@@ -1,0 +1,15 @@
+# DVO-L4-3C8B52
+global:
+  environment: Production
+  imageTag: "1.1.0"
+
+replicas:
+  catalog: 3
+  reservation: 3
+  reviews: 3
+  aggregator: 3
+  gateway: 3
+
+service:
+  gateway:
+    type: ClusterIP

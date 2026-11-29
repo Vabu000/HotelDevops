@@ -1,0 +1,11 @@
+# DVO-L4-3C8B52
+global:
+  environment: Development
+  imageTag: "1.0.0"
+
+replicas:
+  catalog: 2
+  reservation: 2
+  reviews: 2
+  aggregator: 2
+  gateway: 2

@@ -9,10 +9,12 @@ builder.Services.AddReverseProxy()
 
 var app = builder.Build();
 
+var appVersion = Environment.GetEnvironmentVariable("APP_VERSION") ?? "1.0.0";
+
 app.MapGet("/", () => Results.Json(new
 {
     service = "Hotel Platform API Gateway",
-    version = "1.0",
+    version = appVersion,
     status = "Running",
     instance = Environment.MachineName,
     description = "YARP Reverse Proxy - всі запити автоматично перенаправляються",
@@ -34,6 +36,14 @@ app.MapGet("/", () => Results.Json(new
         }
     },
     dashboard = "https://localhost:17050"
+})).ExcludeFromDescription();
+
+app.MapGet("/version", () => Results.Json(new
+{
+    service = "Hotel Platform API Gateway",
+    version = appVersion,
+    image = Environment.GetEnvironmentVariable("APP_IMAGE_TAG") ?? appVersion,
+    instance = Environment.MachineName
 })).ExcludeFromDescription();
 
 app.UseMiddleware<CorrelationIdMiddleware>();

@@ -1,0 +1,18 @@
+# DVO-L4-3C8B52
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ .Release.Name }}-gateway-test"
+  labels:
+    {{- include "hotel.labels" . | nindent 4 }}
+    app: hotel-gateway-test
+  annotations:
+    {{- include "hotel.annotations" . | nindent 4 }}
+    "helm.sh/hook": test
+spec:
+  restartPolicy: Never
+  containers:
+    - name: wget
+      image: busybox:1.36.1
+      command: ["wget"]
+      args: ["-qO-", "http://hotel-api-gateway/"]

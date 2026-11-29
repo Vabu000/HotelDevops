@@ -170,3 +170,43 @@ kubectl get nodes
 Для повної перевірки потрібні .NET 8 SDK, запущений Docker Engine та Minikube. CI
 виконає build/test/analyzer/container build після push; публікація GHCR і налаштування
 захисту гілки також потребують доступу до GitHub.
+
+## Лабораторна 4: Helm
+
+Чарт міститься в `helm/hotel-platform/`. Він описує ті самі застосунки, бази даних,
+чергу, Redis, PVC, ConfigMap, Secret і Service, що й маніфести `k8s/`. Значення
+середовищ: `values/dev.yaml` та `values/prod.yaml`; у production змінюються кількість
+реплік, середовище, тег образу й тип Gateway Service. Паролі у `values.yaml` навчальні
+й призначені лише для локального Minikube.
+
+| Значення | Призначення |
+| --- | --- |
+| `global.imageTag` | Версія всіх п’яти образів застосунку |
+| `global.environment` | Значення `ASPNETCORE_ENVIRONMENT` |
+| `replicas.*` | Кількість реплік для кожного сервісу |
+| `service.gateway.type` | Тип Service для API Gateway |
+| `service.gateway.nodePort` | Локальний NodePort Gateway |
+| `storage.*` | Розмір PVC PostgreSQL, MongoDB та RabbitMQ |
+| `secrets.*` | Навчальні паролі локального середовища |
+
+Після встановлення Helm перевірте чарт, порівняйте середовища без встановлення та
+розгорніть development-реліз:
+
+```powershell
+helm lint helm/hotel-platform
+helm template hotel-platform helm/hotel-platform -n hotel-helm-lab -f helm/hotel-platform/values/dev.yaml > reports/helm-dev.yaml
+helm template hotel-platform helm/hotel-platform -n hotel-helm-lab -f helm/hotel-platform/values/prod.yaml > reports/helm-prod.yaml
+git diff --no-index -- reports/helm-dev.yaml reports/helm-prod.yaml
+helm install hotel-platform helm/hotel-platform -n hotel-helm-lab --create-namespace -f helm/hotel-platform/values/dev.yaml --wait --timeout 5m
+```
+
+Пріоритет параметрів Helm зростає в такому порядку: `values.yaml`, файли `-f` у порядку
+їх передавання, потім `--set`. Наприклад, `--set global.imageTag=1.1.0` перевизначає
+тег навіть якщо файл `dev.yaml` містить `1.0.0`.
+
+Для повної демонстрації, з test і pre-upgrade hook та автоматичним видаленням релізу,
+запустіть:
+
+```powershell
+.\scripts\lab4-demo.ps1
+```

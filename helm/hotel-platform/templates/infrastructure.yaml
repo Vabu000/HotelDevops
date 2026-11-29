@@ -1,0 +1,105 @@
+# DVO-L4-3C8B52
+{{- $root := . }}
+{{- range $item := list (dict "name" "postgres" "image" "postgres:16-alpine" "port" 5432 "probe" "pg_isready -U postgres -d HotelCatalogDB") (dict "name" "mongo" "image" "mongo:7" "port" 27017 "probe" "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'") (dict "name" "redis" "image" "redis:7-alpine" "port" 6379 "probe" "redis-cli ping") (dict "name" "rabbitmq" "image" "rabbitmq:3-management-alpine" "port" 5672 "probe" "rabbitmq-diagnostics -q ping") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $item.name }}
+  labels:
+    {{- include "hotel.labels" $root | nindent 4 }}
+    app: {{ $item.name }}
+  annotations:
+    {{- include "hotel.annotations" $root | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: {{ $item.name }} } }
+  template:
+    metadata:
+      labels:
+        {{- include "hotel.labels" $root | nindent 8 }}
+        app: {{ $item.name }}
+      annotations:
+        {{- include "hotel.annotations" $root | nindent 8 }}
+    spec:
+      containers:
+        - name: {{ $item.name }}
+          image: {{ $item.image }}
+          {{- if eq $item.name "redis" }}
+          args: ["redis-server", "--appendonly", "yes"]
+          {{- end }}
+          ports:
+            - { name: tcp, containerPort: {{ $item.port }} }
+            {{- if eq $item.name "rabbitmq" }}
+            - { name: management, containerPort: 15672 }
+            {{- end }}
+          resources:
+            {{- toYaml $root.Values.resources.database | nindent 12 }}
+          env:
+            {{- if eq $item.name "postgres" }}
+            - { name: POSTGRES_DB, value: "HotelCatalogDB" }
+            - { name: POSTGRES_USER, value: "postgres" }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: POSTGRES_PASSWORD } }
+            {{- else if eq $item.name "mongo" }}
+            - { name: MONGO_INITDB_ROOT_USERNAME, value: "root" }
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: MONGO_ROOT_PASSWORD } }
+            {{- else if eq $item.name "rabbitmq" }}
+            - { name: RABBITMQ_DEFAULT_USER, value: "hotel" }
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: { secretKeyRef: { name: {{ include "hotel.secretName" $root }}, key: RABBITMQ_PASSWORD } }
+            {{- end }}
+          readinessProbe:
+            exec: { command: ["sh", "-c", {{ $item.probe | quote }}] }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            exec: { command: ["sh", "-c", {{ $item.probe | quote }}] }
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          startupProbe:
+            exec: { command: ["sh", "-c", {{ $item.probe | quote }}] }
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 60
+          {{- if ne $item.name "redis" }}
+          volumeMounts:
+            - { name: data, mountPath: {{ if eq $item.name "postgres" }}/var/lib/postgresql/data{{ else if eq $item.name "mongo" }}/data/db{{ else }}/var/lib/rabbitmq{{ end }} }
+            {{- if eq $item.name "postgres" }}
+            - { name: init, mountPath: /docker-entrypoint-initdb.d/02-init-reservations.sql, subPath: init-databases.sql, readOnly: true }
+            {{- end }}
+          {{- end }}
+      {{- if ne $item.name "redis" }}
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: {{ $item.name }}-data }
+        {{- if eq $item.name "postgres" }}
+        - name: init
+          configMap: { name: postgres-init }
+        {{- end }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $item.name }}
+  labels:
+    {{- include "hotel.labels" $root | nindent 4 }}
+    app: {{ $item.name }}
+  annotations:
+    {{- include "hotel.annotations" $root | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector: { app: {{ $item.name }} }
+  ports:
+    - { name: tcp, port: {{ $item.port }}, targetPort: tcp }
+    {{- if eq $item.name "rabbitmq" }}
+    - { name: management, port: 15672, targetPort: management }
+    {{- end }}
+---
+{{- end }}
