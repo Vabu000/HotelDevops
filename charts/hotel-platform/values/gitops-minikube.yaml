@@ -2,7 +2,7 @@
 # GitOps values for a public GHCR image. The tag is immutable and must be updated by commit.
 global:
   imageRegistry: ghcr.io/vabu000/hoteldevops
-  imageTag: "does-not-exist"
+  imageTag: "a394e23c440ca3efc9885f9bfb278f9e0967536b"
   environment: Development
 
 secrets:
